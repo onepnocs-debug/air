@@ -1,4 +1,13 @@
+// =========================
+// AIRCON RECORDS
+// =========================
+
 let records = JSON.parse(localStorage.getItem("airconRecords")) || [];
+let editIndex = -1;
+
+// =========================
+// SAVE RECORD
+// =========================
 
 function saveRecord() {
     const record = {
@@ -13,60 +22,150 @@ function saveRecord() {
         remarks: document.getElementById("remarks").value
     };
 
-    records.push(record);
-    localStorage.setItem("airconRecords", JSON.stringify(records));
+    if (editIndex === -1) {
+        records.push(record);
+    } else {
+        records[editIndex] = record;
+        editIndex = -1;
+    }
 
-    document.querySelectorAll("input, textarea").forEach(el => {
-        if (el.type !== "button") el.value = "";
+    localStorage.setItem(
+        "airconRecords",
+        JSON.stringify(records)
+    );
+
+    document.querySelectorAll(
+        ".form-container input, .form-container textarea"
+    ).forEach(el => {
+        el.value = "";
     });
 
     loadRecords();
+
+    alert("Record saved successfully!");
 }
 
+// =========================
+// EDIT RECORD
+// =========================
+
+function editRecord(index) {
+
+    const record = records[index];
+
+    document.getElementById("personnel").value = record.personnel;
+    document.getElementById("brand").value = record.brand;
+    document.getElementById("equipmentType").value = record.equipmentType;
+    document.getElementById("serialNumber").value = record.serialNumber;
+    document.getElementById("location").value = record.location;
+    document.getElementById("inspectionDate").value = record.inspectionDate;
+    document.getElementById("inspector").value = record.inspector;
+    document.getElementById("status").value = record.status;
+    document.getElementById("remarks").value = record.remarks;
+
+    editIndex = index;
+
+    window.scrollTo({
+        top: 0,
+        behavior: "smooth"
+    });
+}
+
+// =========================
+// LOAD RECORDS
+// =========================
+
 function loadRecords() {
+
     const table = document.getElementById("recordsTable");
-    const search = document.getElementById("search").value.toLowerCase();
+
+    if (!table) return;
+
+    const searchInput = document.getElementById("search");
+
+    const search = searchInput
+        ? searchInput.value.toLowerCase()
+        : "";
 
     table.innerHTML = "";
 
     records.forEach((record, index) => {
+
         const text = JSON.stringify(record).toLowerCase();
 
         if (text.includes(search)) {
-           table.innerHTML += `
-<tr>
-    <td>${record.inspectionDate}</td>
-    <td>${record.inspector}</td>
-    <td>${record.status}</td>
-    <td>${record.brand} ${record.equipmentType}</td>
-    <td>${record.remarks}</td>
-    <td>
-        <button onclick="editRecord(${index})">Edit</button>
-        <button class="delete-btn" onclick="deleteRecord(${index})">
-            Delete
-        </button>
-    </td>
-</tr>`;
+
+            table.innerHTML += `
+                <tr>
+                    <td>${record.inspectionDate}</td>
+                    <td>${record.inspector}</td>
+                    <td>${record.status}</td>
+                    <td>${record.brand} ${record.equipmentType}</td>
+                    <td>${record.remarks}</td>
+                    <td>
+                        <button type="button" onclick="editRecord(${index})">
+                            Edit
+                        </button>
+
+                        <button
+                            type="button"
+                            class="delete-btn"
+                            onclick="deleteRecord(${index})">
+                            Delete
+                        </button>
+                    </td>
+                </tr>
+            `;
         }
     });
 
-    document.getElementById("totalRecords").textContent = records.length;
+    const totalRecords =
+        document.getElementById("totalRecords");
+
+    if (totalRecords) {
+        totalRecords.textContent = records.length;
+    }
+
+    setupPermissions();
 }
 
+// =========================
+// DELETE RECORD
+// =========================
+
 function deleteRecord(index) {
+
+    if (currentUser && currentUser.role === "user") {
+        alert("You do not have permission to delete records.");
+        return;
+    }
+
     if (confirm("Delete this record?")) {
+
         records.splice(index, 1);
-        localStorage.setItem("airconRecords", JSON.stringify(records));
+
+        localStorage.setItem(
+            "airconRecords",
+            JSON.stringify(records)
+        );
+
         loadRecords();
     }
 }
 
+// =========================
+// EXPORT CSV
+// =========================
+
 function exportCSV() {
+
     let csv =
         "Date,Inspector,Status,Personnel,Brand,Equipment Type,Serial Number,Location,Remarks\n";
 
     records.forEach(r => {
+
         csv += `"${r.inspectionDate}","${r.inspector}","${r.status}","${r.personnel}","${r.brand}","${r.equipmentType}","${r.serialNumber}","${r.location}","${r.remarks}"\n`;
+
     });
 
     const blob = new Blob([csv], {
@@ -74,16 +173,30 @@ function exportCSV() {
     });
 
     const a = document.createElement("a");
+
     a.href = URL.createObjectURL(blob);
     a.download = "Aircon_Maintenance_Records.csv";
+
+    document.body.appendChild(a);
     a.click();
+    document.body.removeChild(a);
 }
 
+// =========================
+// EXPORT PDF
+// =========================
+
 function exportPDF() {
+
     const { jsPDF } = window.jspdf;
+
     const doc = new jsPDF();
 
-    doc.text("Air Conditioner Maintenance Records", 14, 15);
+    doc.text(
+        "Air Conditioner Maintenance Records",
+        14,
+        15
+    );
 
     const rows = records.map(r => [
         r.inspectionDate,
@@ -95,17 +208,30 @@ function exportPDF() {
     ]);
 
     doc.autoTable({
-        head: [["Date", "Inspector", "Status", "Equipment", "Location", "Remarks"]],
+        head: [
+            [
+                "Date",
+                "Inspector",
+                "Status",
+                "Equipment",
+                "Location",
+                "Remarks"
+            ]
+        ],
         body: rows,
         startY: 20
     });
 
-    doc.save("Aircon_Maintenance_Records.pdf");
+    doc.save(
+        "Aircon_Maintenance_Records.pdf"
+    );
 }
 
-window.onload = loadRecords;
+// =========================
+// LOGIN SYSTEM
+// =========================
 
-    const accounts = [
+const accounts = [
     {
         username: "admin",
         password: "admin123",
@@ -122,11 +248,16 @@ let currentUser = null;
 
 function login() {
 
-    const username = document.getElementById("username").value;
-    const password = document.getElementById("password").value;
+    const username =
+        document.getElementById("username").value;
+
+    const password =
+        document.getElementById("password").value;
 
     const account = accounts.find(
-        a => a.username === username && a.password === password
+        a =>
+            a.username === username &&
+            a.password === password
     );
 
     if (!account) {
@@ -141,54 +272,109 @@ function login() {
         JSON.stringify(account)
     );
 
-    document.getElementById("loginPage").style.display = "none";
-    document.getElementById("mainSystem").style.display = "block";
+    document.getElementById(
+        "loginPage"
+    ).style.display = "none";
+
+    document.getElementById(
+        "mainSystem"
+    ).style.display = "block";
 
     setupPermissions();
+    loadRecords();
 }
 
 function logout() {
 
-    localStorage.removeItem("currentUser");
+    localStorage.removeItem(
+        "currentUser"
+    );
 
-    document.getElementById("loginPage").style.display = "flex";
-    document.getElementById("mainSystem").style.display = "none";
+    currentUser = null;
+
+    document.getElementById(
+        "loginPage"
+    ).style.display = "flex";
+
+    document.getElementById(
+        "mainSystem"
+    ).style.display = "none";
 }
 
+// =========================
+// PERMISSIONS
+// =========================
+
 function setupPermissions() {
+
+    if (!currentUser) return;
 
     const saveBtn = document.querySelector(
         "button[onclick='saveRecord()']"
     );
 
-    if (currentUser.role === "user") {
+    if (
+        currentUser.role === "user"
+    ) {
 
-        saveBtn.style.display = "none";
+        if (saveBtn) {
+            saveBtn.style.display = "none";
+        }
 
-        document.querySelectorAll(".delete-btn")
-            .forEach(btn => btn.style.display = "none");
+        document
+            .querySelectorAll(".delete-btn")
+            .forEach(btn => {
+                btn.style.display = "none";
+            });
+
+    } else {
+
+        if (saveBtn) {
+            saveBtn.style.display = "inline-block";
+        }
+
+        document
+            .querySelectorAll(".delete-btn")
+            .forEach(btn => {
+                btn.style.display = "inline-block";
+            });
     }
 }
-    window.onload = function () {
 
-    const savedUser =
-        JSON.parse(localStorage.getItem("currentUser"));
+// =========================
+// PAGE LOAD
+// =========================
+
+window.onload = function () {
+
+    const savedUser = JSON.parse(
+        localStorage.getItem("currentUser")
+    );
 
     if (savedUser) {
 
         currentUser = savedUser;
 
-        document.getElementById("loginPage").style.display = "none";
-        document.getElementById("mainSystem").style.display = "block";
+        document.getElementById(
+            "loginPage"
+        ).style.display = "none";
+
+        document.getElementById(
+            "mainSystem"
+        ).style.display = "block";
 
         setupPermissions();
-    }
-    else {
 
-        document.getElementById("loginPage").style.display = "flex";
-        document.getElementById("mainSystem").style.display = "none";
-    }
+    } else {
 
+        document.getElementById(
+            "loginPage"
+        ).style.display = "flex";
+
+        document.getElementById(
+            "mainSystem"
+        ).style.display = "none";
+    }
 
     loadRecords();
 };
